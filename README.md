@@ -1,10 +1,10 @@
-# ♻️ Smart Bin — AI Waste Sorting Model
+# Smart Bin — AI Waste Sorting Model
 
 An automated waste classification system using **YOLO26m** (Ultralytics, January 2026) to sort waste into **4 categories**: Plastic, Glass, Metal, and Paper. Built as part of the **Smart Bin** prototype — an intelligent waste sorting bin developed in Tunisia.
 
 ---
 
-## 🎯 Project Overview
+## Project Overview
 
 The Smart Bin is an automated waste sorting prototype:
 
@@ -17,7 +17,7 @@ This repository contains the **AI model training pipeline** — dataset preparat
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 | Component | Details |
 |-----------|---------|
@@ -33,7 +33,7 @@ This repository contains the **AI model training pipeline** — dataset preparat
 
 ---
 
-## 📊 Results
+## Results
 
 ### SmartBin v5 — TACO Dataset (Best Version)
 
@@ -65,7 +65,7 @@ Fine-tuned from the TACO-trained model on the TrashNet dataset for 96 epochs wit
 
 ---
 
-## 📁 Repository Structure
+## Repository Structure
 
 ```
 trash_ai/
@@ -109,7 +109,7 @@ trash_ai/
 
 ---
 
-## 🔧 Training Pipeline
+## Training Pipeline
 
 ### 1. Dataset Preparation
 
@@ -156,7 +156,7 @@ model.export(format="onnx", imgsz=640, simplify=True, opset=17)
 
 ---
 
-## 🚀 Deployment
+## Deployment
 
 The trained model is deployed as an **ONNX model** (~42MB) for CPU inference:
 
@@ -169,7 +169,7 @@ The trained model is deployed as an **ONNX model** (~42MB) for CPU inference:
 
 ---
 
-## ⚠️ Known Limitations
+## Known Limitations
 
 - **Glass detection** is weaker — the model was trained on street litter images; transparent plastic bottles can be confused with glass
 - **TACO dataset** contains mostly outdoor/street waste — top-down bin camera images may differ
@@ -177,7 +177,7 @@ The trained model is deployed as an **ONNX model** (~42MB) for CPU inference:
 
 ---
 
-## 🛠️ Requirements
+## Requirements
 
 ```
 ultralytics>=8.4.0
@@ -191,7 +191,7 @@ onnxruntime  # for deployment only
 
 ---
 
-## 📜 License
+## License
 
 This project is developed for research and educational purposes as part of the Smart Bin waste sorting prototype.
 
