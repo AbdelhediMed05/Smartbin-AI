@@ -1,199 +1,265 @@
-# Smart Bin — AI Waste Sorting Model
+# SmartBin — AI Model
 
-An automated waste classification system using **YOLO26m** (Ultralytics, January 2026) to sort waste into **4 categories**: Plastic, Glass, Metal, and Paper. Built as part of the **Smart Bin** prototype — an intelligent waste sorting bin developed in Tunisia.
+<p>
+  <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white" />
+  <img src="https://img.shields.io/badge/Ultralytics-8.4.23-FF4081?style=flat-square" />
+  <img src="https://img.shields.io/badge/ONNX-exported-gray?style=flat-square" />
+  <img src="https://img.shields.io/badge/classes-Plastic%20·%20Glass%20·%20Metal%20·%20Paper-22c55e?style=flat-square" />
+</p>
+
+Training pipeline for the YOLO waste-classification model powering the SmartBin system. Covers dataset preparation, augmentation, training, evaluation, and ONNX export.
+
+---
+
+## SmartBin Ecosystem
+
+This repository is one of three that make up the SmartBin system:
+
+| Repository | Role |
+|-----------|------|
+| **[Smartbin-AI](https://github.com/AbdelhediMed05/Smartbin-AI)** ← you are here | Model training pipeline — dataset prep, training, evaluation, ONNX export |
+| **[smartbin-api](https://github.com/AbdelhediMed05/smartbin-api)** | FastAPI backend — loads the exported `.onnx` model and serves predictions |
+| **[smartbin-app](https://github.com/AbdelhediMed05/smartbin-app)** | Vanilla JS PWA — lets users photograph waste and view classification results |
+
+**Data flow:**
+```
+ESP32 camera / mobile photo
+        │
+        ▼
+ smartbin-app  ──POST /predict──►  smartbin-api  ──ONNX inference──►  Smartbin-AI model
+        │                                │
+        └──── bounding boxes + class ◄───┘
+```
+
+The `best_combined.onnx` produced here is the model file shipped inside `smartbin-api`.
 
 ---
 
 ## Project Overview
 
-The Smart Bin is an automated waste sorting prototype:
+SmartBin is an automated waste-sorting prototype built in Tunisia. The hardware flow:
 
-1. **User inserts waste** → ESP32 camera captures image
-2. **Image sent to cloud API** → YOLO model classifies the material
-3. **Servo motor directs item** into the correct compartment (Plastic / Glass / Metal / Paper)
-4. **QR code generated** → user scans with mobile app → points awarded
-
-This repository contains the **AI model training pipeline** — dataset preparation, augmentation, training scripts, and evaluation results.
+1. User inserts waste → ESP32 camera captures an image
+2. Image sent to the [SmartBin API](https://github.com/AbdelhediMed05/smartbin-api) → YOLO model classifies the material
+3. Servo motor directs the item into the correct compartment (Plastic / Glass / Metal / Paper)
+4. QR code generated → user scans with the [SmartBin App](https://github.com/AbdelhediMed05/smartbin-app) → points awarded
 
 ---
 
-## Architecture
+## Model
 
-| Component | Details |
-|-----------|---------|
-| **Model** | YOLO26m — 21.7M parameters, 74.7 GFLOPs |
-| **Framework** | Ultralytics 8.4.23 (January 2026) |
-| **Classes** | Plastic (0), Glass (1), Metal (2), Paper (3) |
-| **Input Size** | 640×640 |
-| **Optimizer** | MuSGD, cosine LR schedule |
-| **Training Data** | TACO dataset + TrashNet dataset (augmented) |
-| **Custom Metric** | Combined = 0.7 × Precision + 0.3 × mAP50 |
+| Property | Value |
+|----------|-------|
+| Architecture | YOLO26m (Ultralytics 8.4.23) |
+| Parameters | 21.7M |
+| GFLOPs | 74.7 |
+| Classes | Plastic (0), Glass (1), Metal (2), Paper (3) |
+| Input size | 480 × 480 (exported), 640 × 640 (training) |
+| Export format | ONNX, opset 17, simplified |
+| Inference backend | ONNX Runtime (CPU) — no PyTorch dependency |
+| Inference time | ~300 ms on CPU |
 
-> **Why precision-weighted?** Wrong classification = waste goes into the wrong bin compartment. Precision errors are costlier than recall errors in this system.
+### Custom training metric
+
+```
+Combined = 0.7 × Precision + 0.3 × mAP50
+```
+
+Precision is weighted higher because a misclassification sends waste into the wrong bin compartment — a false positive is costlier than a missed detection in this system.
+
+---
+
+## Training Strategy
+
+Training was done in two stages:
+
+**Stage 1 — SmartBin v5 (TACO dataset)**
+Train from scratch on the augmented TACO-based dataset to learn real-world, in-the-wild waste appearance.
+
+**Stage 2 — SmartBin v10 (TrashNet fine-tune)**
+Fine-tune the TACO-trained weights on the cleaner TrashNet dataset to improve per-class precision and mAP.
 
 ---
 
 ## Results
 
-### SmartBin v5 — TACO Dataset (Best Version)
+### SmartBin v5 — TACO Dataset
 
-Trained on the augmented TACO-based SmartBin dataset for 21 epochs.
-
-| Metric | Value |
-|--------|-------|
-| **Precision** | 0.515 |
-| **Recall** | 0.322 |
-| **mAP@50** | 0.314 |
-| **mAP@50-95** | 0.252 |
-| **Best Combined** | 0.455 |
-
-> TACO is a challenging real-world street litter dataset — lower absolute numbers but robust generalization.
-
-### SmartBin v10 — TrashNet Dataset (Final Combined Model)
-
-Fine-tuned from the TACO-trained model on the TrashNet dataset for 96 epochs with augmentation.
+Trained for 21 epochs on the augmented TACO-based SmartBin dataset.
 
 | Metric | Value |
 |--------|-------|
-| **Precision** | 0.950 |
-| **Recall** | 0.926 |
-| **mAP@50** | 0.965 |
-| **mAP@50-95** | 0.835 |
-| **Best Combined** | 0.954 |
+| Precision | 0.515 |
+| Recall | 0.322 |
+| mAP@50 | 0.314 |
+| mAP@50-95 | 0.252 |
+| **Best Combined** | **0.455** |
 
-> Fine-tuning on TrashNet's cleaner images dramatically improved performance while retaining TACO's generalization.
+> TACO is a challenging real-world street litter dataset — lower absolute numbers but stronger generalization to unseen environments.
+
+### SmartBin v10 — TrashNet Fine-tune (Deployed Model)
+
+Fine-tuned from v5 weights on TrashNet for 96 epochs.
+
+| Metric | Value |
+|--------|-------|
+| Precision | 0.950 |
+| Recall | 0.926 |
+| mAP@50 | 0.965 |
+| mAP@50-95 | 0.835 |
+| **Best Combined** | **0.954** |
+
+> Fine-tuning on TrashNet's cleaner, top-down images dramatically improved all metrics while retaining the generalization from TACO pre-training.
 
 ---
 
 ## Repository Structure
 
 ```
-trash_ai/
+Smartbin-AI/
 ├── data/
-│   ├── train.py                    # Training script with custom combined-score callback
-│   ├── evaluation.py               # Model evaluation & metrics
-│   ├── prepare_dataset.py          # TACO dataset preparation (YOLO format)
-│   ├── prepare_trashnet_datasets.py # TrashNet dataset preparation
-│   ├── augment_dataset.py          # Data augmentation pipeline
-│   ├── augment_datasets_trashnet.py # TrashNet-specific augmentation
-│   ├── merge_datasets.py           # Dataset merging utility
-│   ├── exp_to_onnx.py              # Export model to ONNX format
-│
+│   ├── train.py                        # Training script with custom combined-score callback
+│   ├── evaluation.py                   # Standalone evaluation on test split
+│   ├── prepare_dataset.py              # TACO → YOLO format (class mapping + split)
+│   ├── prepare_trashnet_datasets.py    # TrashNet → YOLO format
+│   ├── augment_dataset.py              # Augmentation pipeline for TACO dataset
+│   ├── augment_datasets_trashnet.py    # Augmentation pipeline for TrashNet dataset
+│   ├── merge_datasets.py               # Merges TACO-augmented + TrashNet-augmented splits
+│   └── exp_to_onnx.py                  # Exports best_combined.pt → best_combined.onnx
 │
 ├── runs/
-│   ├── smartbin_v5/                # Best TACO-trained run
-│   │   ├── args.yaml               # Training hyperparameters
-│   │   ├── results.csv             # Epoch-by-epoch metrics
-│   │   ├── results.png             # Training curves
-│   │   ├── confusion_matrix.png    # Confusion matrix
+│   ├── smartbin_v5/                    # Stage 1 — TACO-trained run
+│   │   ├── results.png                 # Training curves
+│   │   ├── confusion_matrix.png
 │   │   ├── confusion_matrix_normalized.png
-│   │   ├── Box*_curve.png          # PR, F1, P, R curves
-│   │   ├── labels.jpg              # Dataset label distribution
-│   │   └── eval_plots/             # Test set evaluation plots
+│   │   ├── BoxF1_curve.png
+│   │   ├── BoxPR_curve.png
+│   │   ├── BoxP_curve.png
+│   │   ├── BoxR_curve.png
+│   │   ├── labels.jpg
+│   │   └── eval_plots/                 # Test-set evaluation plots
 │   │
-│   └── smartbin_v10_trashnet/      # Final TrashNet fine-tuned run
-│       ├── args.yaml
-│       ├── results.csv
+│   └── smartbin_v10_trashnet/          # Stage 2 — TrashNet fine-tuned run (deployed)
 │       ├── results.png
 │       ├── confusion_matrix.png
 │       ├── confusion_matrix_normalized.png
-│       ├── Box*_curve.png
+│       ├── BoxF1_curve.png
+│       ├── BoxPR_curve.png
+│       ├── BoxP_curve.png
+│       ├── BoxR_curve.png
 │       ├── labels.jpg
-│       ├── eval_plots/             # TrashNet test evaluation
-│       
+│       └── eval_plots/
 │
 └── README.md
 ```
 
-> **Note:** Model weights (`.pt`, `.onnx`) and datasets are not included in this repository.
+> **Note:** Model weights (`.pt`, `.onnx`) and datasets are not included in this repository due to size.
+
+---
+
+## Setup
+
+### Requirements
+
+```bash
+pip install ultralytics>=8.4.0 torch>=2.0 numpy>=1.26 matplotlib scikit-learn Pillow
+# For deployment inference only:
+pip install onnxruntime
+```
+
+### Dataset paths
+
+All scripts use absolute paths pointing to a local `trash_ai/data/` directory. Update the `TACO_ROOT`, `DATASET_YAML`, and `PROJECT_DIR` variables at the top of each script to match your environment before running.
 
 ---
 
 ## Training Pipeline
 
-### 1. Dataset Preparation
+### 1. Prepare datasets
 
 ```bash
-# Prepare TACO dataset into YOLO format
+# TACO dataset → YOLO format
 python data/prepare_dataset.py
 
-# Prepare TrashNet dataset
+# TrashNet dataset → YOLO format
 python data/prepare_trashnet_datasets.py
 ```
 
-### 2. Data Augmentation
+### 2. Augment datasets
 
 ```bash
-# Augment TACO dataset
 python data/augment_dataset.py
-
-# Augment TrashNet dataset
 python data/augment_datasets_trashnet.py
 ```
 
-### 3. Training
+### 3. Merge datasets (Stage 2)
 
-The training script uses a **custom combined-score callback** that saves `best_combined.pt` based on `0.7 × Precision + 0.3 × mAP50`:
+```bash
+python data/merge_datasets.py
+```
+
+### 4. Train
 
 ```bash
 python data/train.py
 ```
 
-Key training hyperparameters:
-- **Optimizer**: MuSGD (lr=0.001, weight_decay=0.001)
-- **Batch size**: 8
-- **Cosine LR** with warmup (3 epochs)
-- **Augmentation**: mosaic=0.3, fliplr=0.3, erasing=0.4, randaugment
-- **Early stopping**: patience=15
+Key hyperparameters used for the final run:
 
-### 4. Export to ONNX
+| Hyperparameter | Value |
+|----------------|-------|
+| Optimizer | MuSGD |
+| Learning rate | 0.001 (cosine decay, lrf=0.01) |
+| Batch size | 8 |
+| Epochs | 100 (early stopping patience=15) |
+| Warmup | 3 epochs |
+| Mosaic | 0.3 |
+| Flip LR | 0.3 |
+| Erasing | 0.4 |
+| Weight decay | 0.001 |
+| Seed | 42 |
 
-```python
-from ultralytics import YOLO
-model = YOLO("runs/smartbin_v5/weights/best_combined.pt")
-model.export(format="onnx", imgsz=640, simplify=True, opset=17)
+The training script registers an `on_fit_epoch_end` callback that saves `best_combined.pt` whenever `0.7 × Precision + 0.3 × mAP50` reaches a new maximum.
+
+### 5. Evaluate
+
+```bash
+python data/evaluation.py
 ```
+
+Runs `best_combined.pt` on the test split and generates precision/recall bar charts, approximated ROC curves, and a confusion matrix under `runs/<run_name>/eval_plots/`.
+
+### 6. Export to ONNX
+
+```bash
+python data/exp_to_onnx.py
+```
+
+Exports `best_combined.pt` to `best_combined.onnx` at 480 × 480, opset 17, with graph simplification. This is the file deployed in [smartbin-api](https://github.com/AbdelhediMed05/smartbin-api).
 
 ---
 
-## Deployment
+## ONNX Deployment Contract
 
-The trained model is deployed as an **ONNX model** (~42MB) for CPU inference:
+The [smartbin-api](https://github.com/AbdelhediMed05/smartbin-api) loads this model via ONNX Runtime. The expected interface:
 
-- **Inference backend**: `onnxruntime` (no PyTorch dependency)
-- **Input**: (1, 3, 640, 640) float32, normalized [0, 1]
-- **Output**: (1, 8, 8400) — 4 bbox values (cx, cy, w, h) + 4 class scores
-- **Recommended confidence threshold**: 0.45
-- **Recommended IOU threshold**: 0.60
-- **Inference time**: ~300ms on CPU
+| Property | Value |
+|----------|-------|
+| Input name | `images` |
+| Input shape | `(1, 3, 480, 480)` float32 |
+| Input range | `[0.0, 1.0]` (normalized) |
+| Output shape | `(1, 8, 8400)` — 4 bbox coords + 4 class scores |
+| Recommended conf threshold | `0.45` |
+| Recommended IOU threshold | `0.45` |
+| Preprocessing | Letterbox-resize → RGB → normalize → `(1, 3, H, W)` |
 
 ---
 
 ## Known Limitations
 
-- **Glass detection** is weaker — the model was trained on street litter images; transparent plastic bottles can be confused with glass
-- **TACO dataset** contains mostly outdoor/street waste — top-down bin camera images may differ
-- Best results on common recyclables: plastic bottles, metal cans, glass bottles, cardboard/paper
-
----
-
-## Requirements
-
-```
-ultralytics>=8.4.0
-torch>=2.0
-numpy>=1.26
-matplotlib
-scikit-learn
-Pillow
-onnxruntime  # for deployment only
-```
-
----
-
-## License
-
-This project is developed for research and educational purposes as part of the Smart Bin waste sorting prototype.
+- **Glass vs transparent plastic** — the model occasionally confuses clear plastic bottles with glass; both datasets under-represent transparent materials
+- **Domain shift** — TACO images are street litter (ground level); the deployed camera is top-down inside a bin, which differs from training distribution
+- Best performance on common recyclables: plastic bottles, metal cans, glass bottles, cardboard/paper sheets
 
 ---
 
