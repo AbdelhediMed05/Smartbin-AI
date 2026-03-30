@@ -1,0 +1,51 @@
+# ── Datasets (too large for GitHub) ──────────────────────
+data/smartbin_*/
+data/smartbin_augmented/
+data/smartbin_augmented_v2/
+data/smartbin_dataset/
+data/smartbin_v3_merged/
+data/trashnet/
+data/trashnet_augmented/
+data/trashnet_prepared/
+
+# ── Model weights & checkpoints ─────────────────────────
+*.pt
+*.onnx
+runs/*/weights/
+
+# ── Training batch visualizations (large, not essential) 
+runs/*/train_batch*.jpg
+runs/*/val_batch*.jpg
+
+# ── Runs we don't need (only keep v5 and v10_trashnet) ──
+runs/detect/
+runs/smartbin_v1/
+runs/smartbin_v2/
+runs/smartbin_v3/
+runs/smartbin_v4/
+runs/smartbin_v6/
+runs/smartbin_v7/
+runs/smartbin_v8/
+runs/smartbin_v9/
+
+# ── Reports (used locally, not for GitHub) ──────────────
+reports/
+
+# ── OS / Editor junk ────────────────────────────────────
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+*.swp
+*~
+*csv
+*yaml
+*json
+# ── Python / venv ───────────────────────────────────────
+venv/
+.env
+*.egg-info/
+dist/
+build/
